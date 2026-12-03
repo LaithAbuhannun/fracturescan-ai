@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FractureScan AI · Bone fracture detection in X-rays</title>
+<meta name="description" content="YOLO26 detector plus an LLM radiology summary. Upload an X-ray, get every fracture boxed and written up.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0b0c;--card:#141416;--line:#232327;--ink:#f3f1ec;--mute:#9a968f;--gold:#e0b04a;--gold2:#f4d58a;--red:#ff5b4f}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:400 17px/1.6 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 28px}
+nav{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:20;display:flex;gap:6px;align-items:center;padding:6px 6px 6px 16px;border:1px solid var(--line);border-radius:999px;background:rgba(20,20,22,.72);backdrop-filter:blur(14px)}
+nav b{font-weight:700;margin-right:10px;font-size:15px}
+nav b i{color:var(--gold);font-style:normal}
+nav a{font-size:14px;color:var(--mute);text-decoration:none;padding:7px 12px;border-radius:999px}
+nav a:hover{color:var(--ink)}
+nav a.cta{background:var(--gold);color:#16130b;font-weight:600}
+.glow{position:absolute;inset:-20% -10% auto;height:900px;pointer-events:none;background:radial-gradient(600px 380px at 72% 20%,rgba(224,176,74,.22),transparent 70%),radial-gradient(500px 360px at 10% 40%,rgba(80,90,200,.14),transparent 70%)}
+header{position:relative;padding:150px 0 40px}
+.kick{font:500 13px/1 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+h1{font:800 clamp(44px,7vw,92px)/.98 Inter;letter-spacing:-.045em;margin:20px 0 22px;max-width:900px}
+h1 em,h2 em{font-family:'Instrument Serif',serif;font-weight:400;font-style:italic;letter-spacing:-.01em;color:var(--gold2)}
+.lead{font-size:20px;color:#cfcbc3;max-width:640px}
+.btns{display:flex;gap:12px;margin-top:30px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 20px;border-radius:12px;font-weight:600;font-size:15px;text-decoration:none;border:1px solid var(--line);background:var(--card)}
+.btn.p{background:var(--gold);color:#16130b;border-color:var(--gold)}
+.meta{display:flex;gap:28px;margin-top:38px;flex-wrap:wrap;font:500 13px 'JetBrains Mono',monospace;color:var(--mute)}
+.meta span b{color:var(--ink);font-weight:500}
+.video{position:relative;margin:40px 0 0;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 1px rgba(224,176,74,.08)}
+.video video{display:block;width:100%;aspect-ratio:16/9;background:#000}
+section{padding:110px 0 0}
+h2{font:800 clamp(32px,4.4vw,54px)/1.02 Inter;letter-spacing:-.04em;margin:14px 0 18px}
+.sub{color:var(--mute);max-width:620px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:40px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;position:relative;overflow:hidden}
+.step .n{font:500 12px 'JetBrains Mono',monospace;color:var(--gold)}
+.step h3{font-size:19px;letter-spacing:-.02em;margin:10px 0 8px}
+.step p{font-size:14.5px;color:var(--mute);line-height:1.55}
+.step:after{content:"";position:absolute;inset:auto -40px -60px auto;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(224,176,74,.16),transparent 70%)}
+.shots{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-top:40px}
+.shot{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#000}
+.shot img{display:block;width:100%}
+.shot figcaption{font-size:13px;color:var(--mute);padding:10px 14px;background:var(--card);border-top:1px solid var(--line)}
+.stack2{display:grid;gap:16px}
+table{width:100%;border-collapse:collapse;margin-top:34px;font-size:15px}
+th,td{text-align:left;padding:14px 12px;border-bottom:1px solid var(--line)}
+th{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+td.num{font-family:'JetBrains Mono',monospace}
+tr.best td{color:var(--ink);background:linear-gradient(90deg,rgba(224,176,74,.12),transparent)}
+tr.best td:first-child{box-shadow:inset 3px 0 0 var(--gold)}
+tr:not(.best) td{color:#bdb9b1}
+.bars{margin-top:34px;display:grid;gap:12px}
+.bar{display:grid;grid-template-columns:200px 1fr 60px;align-items:center;gap:14px;font-size:14px;color:var(--mute)}
+.bar .t{height:10px;border-radius:99px;background:#1d1d21;overflow:hidden}
+.bar .t i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#8a6a26,var(--gold));width:0;transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+.bar.on .t i{width:var(--w)}
+.bar b{font:500 14px 'JetBrains Mono',monospace;color:var(--ink);text-align:right}
+.learn{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:40px}
+.learn div{border:1px solid var(--line);border-radius:16px;padding:22px;background:var(--card)}
+.learn b{display:block;font-size:30px;letter-spacing:-.03em;color:var(--gold2)}
+.learn span{font-size:14.5px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.chips span{font:500 13px 'JetBrains Mono',monospace;padding:8px 12px;border:1px solid var(--line);border-radius:999px;color:#cfcbc3;background:var(--card)}
+pre{margin-top:26px;background:#101012;border:1px solid var(--line);border-radius:14px;padding:20px;font:13.5px/1.7 'JetBrains Mono',monospace;color:#d7d3cb;overflow:auto}
+.team{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.team span{padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:14.5px}
+.team span.me{border-color:rgba(224,176,74,.5);color:var(--gold2)}
+.note{margin-top:22px;font-size:14px;color:var(--mute);border-left:2px solid var(--gold);padding-left:14px;max-width:760px}
+footer{margin:120px 0 0;padding:36px 0 60px;border-top:1px solid var(--line);color:var(--mute);font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.rv{opacity:0;transform:translateY(24px);transition:opacity .9s ease,transform .9s cubic-bezier(.2,.8,.2,1)}
+.rv.in{opacity:1;transform:none}
+@media(max-width:860px){.steps{grid-template-columns:1fr 1fr}.shots,.learn{grid-template-columns:1fr}.bar{grid-template-columns:120px 1fr 50px}nav a:not(.cta){display:none}}
+</style>
+</head>
+<body>
+<nav><b>FractureScan<i>.</i></b><a href="#how">How it works</a><a href="#results">Results</a><a href="#run">Run it</a><a class="cta" href="https://github.com/LaithAbuhannun/fracturescan-ai">GitHub ↗</a></nav>
+<div class="glow"></div>
+<header class="wrap">
+  <div class="kick rv">Medical computer vision · UTS 2026</div>
+  <h1 class="rv">Every fracture, <em>found</em> and boxed.</h1>
+  <p class="lead rv">Hairline fractures are easy to miss on a busy shift. FractureScan AI looks at an X-ray, draws a box around each likely fracture, and writes it up as a report a clinician can check.</p>
+  <div class="btns rv"><a class="btn p" href="#demo">▶ Watch the demo</a><a class="btn" href="https://github.com/LaithAbuhannun/fracturescan-ai">View the code ↗</a></div>
+  <div class="meta rv"><span><b>YOLO26s</b> detector</span><span><b>4,083</b> FracAtlas X-rays</span><span><b>FastAPI</b> + <b>React</b></span><span><b>Gemini</b> summary</span></div>
+  <div class="video rv" id="demo"><video src="media/fracturescan.mp4" poster="media/fracturescan.jpg" controls playsinline preload="metadata"></video></div>
+</header>
+
+<section class="wrap" id="how">
+  <div class="kick rv">How it works</div>
+  <h2 class="rv">Upload to report in <em>four steps.</em></h2>
+  <div class="steps">
+    <div class="step rv"><div class="n">01</div><h3>Upload</h3><p>Drop in one or more X-rays and add the patient and body region.</p></div>
+    <div class="step rv"><div class="n">02</div><h3>Detect</h3><p>A YOLO26s model finds each fracture and gives it a box and a confidence score.</p></div>
+    <div class="step rv"><div class="n">03</div><h3>Explain</h3><p>Gemini reads the same image and the detections, then writes the findings and reasoning.</p></div>
+    <div class="step rv"><div class="n">04</div><h3>Report</h3><p>Saved to the patient library. Download as an annotated image or a PDF.</p></div>
+  </div>
+  <div class="shots">
+    <figure class="shot rv"><img src="media/report.jpg" alt="Report view with two fractures boxed at 87% confidence"><figcaption>The report: two fractures boxed at 87% confidence, with findings and reasoning.</figcaption></figure>
+    <div class="stack2">
+      <figure class="shot rv"><img src="media/upload.jpg" alt="Upload screen with patient details"><figcaption>New scan: X-ray, patient and body region.</figcaption></figure>
+      <figure class="shot rv"><img src="media/library.jpg" alt="Patient library"><figcaption>Every scan saved to a searchable library.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="results">
+  <div class="kick rv">Results</div>
+  <h2 class="rv">Better data beat a <em>bigger model.</em></h2>
+  <p class="sub rv">FracAtlas has about 4.7 healthy X-rays for every fractured one. We changed one thing at a time across four YOLO26 setups to see what actually helps.</p>
+  <table class="rv">
+    <tr><th>Model</th><th>Setup</th><th>Precision</th><th>Recall</th><th>mAP@0.5</th></tr>
+    <tr><td>1</td><td>YOLO26n, no augmentation</td><td class="num">0.516</td><td class="num">0.386</td><td class="num">0.398</td></tr>
+    <tr><td>2</td><td>YOLO26n + built-in augmentation</td><td class="num">0.472</td><td class="num">0.325</td><td class="num">0.263</td></tr>
+    <tr><td>3</td><td>YOLO26s + built-in augmentation</td><td class="num">0.543</td><td class="num">0.349</td><td class="num">0.340</td></tr>
+    <tr class="best"><td>4</td><td>YOLO26s + class-balanced data</td><td class="num">0.586</td><td class="num">0.486</td><td class="num">0.421</td></tr>
+  </table>
+  <div class="bars" id="bars">
+    <div class="bar rv"><span>Recall · baseline</span><div class="t"><i style="--w:38.6%"></i></div><b>0.386</b></div>
+    <div class="bar rv"><span>Recall · bigger model</span><div class="t"><i style="--w:34.9%"></i></div><b>0.349</b></div>
+    <div class="bar rv"><span>Recall · balanced data</span><div class="t"><i style="--w:48.6%"></i></div><b>0.486</b></div>
+  </div>
+  <div class="learn">
+    <div class="rv"><b>+26%</b><span>recall from balancing the classes, with fractured X-rays grown from 717 to 3,584 using X-ray-safe augmentations.</span></div>
+    <div class="rv"><b>↓</b><span>YOLO's built-in augmentation made things worse on this imbalanced data, for both the nano and small models.</span></div>
+    <div class="rv"><b>Recall first</b><span>A missed fracture is worse than a false alarm, so recall was the main metric we tuned for.</span></div>
+  </div>
+</section>
+
+<section class="wrap" id="run">
+  <div class="kick rv">Run it</div>
+  <h2 class="rv">Two terminals, <em>one minute.</em></h2>
+<pre class="rv"># backend
+cd backend && pip install -r requirements.txt
+echo "GEMINI_API_KEY=your_key" > .env   # optional
+uvicorn main:app --port 9123
+
+# frontend
+cd frontend && npm install
+echo "VITE_API_URL=http://localhost:9123" > .env
+npm run dev   # → http://localhost:3000</pre>
+  <div class="chips rv"><span>YOLO26 · Ultralytics</span><span>PyTorch</span><span>FastAPI</span><span>React 19</span><span>Vite</span><span>jsPDF</span><span>Gemini 2.5 Flash</span></div>
+</section>
+
+<section class="wrap">
+  <div class="kick rv">Team</div>
+  <h2 class="rv">Built by six, <em>at UTS.</em></h2>
+  <div class="team rv"><span class="me">Laith Abuhannun</span><span>Muhammad Ziyan Nadeem</span><span>Yael de Nett</span><span>Aaditya Thande</span><span>Divy Patel</span><span>Agharn Singh Marjara</span></div>
+  <p class="note rv">A student research prototype for Computer Science Studio 2, not a medical device. Results must be reviewed by a qualified clinician. Demo X-rays are from the public FracAtlas dataset, and the patient names are made up.</p>
+</section>
+
+<footer class="wrap"><span>FractureScan AI · 2026</span><span><a href="https://laithabuhannun.github.io">laithabuhannun.github.io</a> · <a href="https://github.com/LaithAbuhannun/fracturescan-ai">GitHub</a></span></footer>
+<script>
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');if(e.target.classList.contains('bar'))e.target.classList.add('on');io.unobserve(e.target)}}),{threshold:.15});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+</script>
+</body>
+</html>
